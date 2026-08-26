@@ -90,7 +90,9 @@ STRICT COMPILATION RULES:
      * ALWAYS configure remote management: attach `key_name = var.ssh_key_name` (declare `variable "ssh_key_name"` in `variables.tf`).
      * Attach an IAM Instance Profile configured for AWS Systems Manager (`iam_instance_profile = aws_iam_instance_profile.ssm_profile.name` with policy `arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore`) so instances can be accessed securely via Session Manager.
      * In Security Groups: Allow SSH (port 22) ingress ONLY from private management/bastion CIDRs (e.g., `10.0.0.0/8` or `var.management_cidr`) — NEVER from `0.0.0.0/0` (which violates UCM.NET.NO_OPEN_INGRESS / POL-002).
-   - For Azure VMs (`azurerm_linux_virtual_machine`): Configure `admin_ssh_key` block and private NSG ingress.
+   - For Azure VMs (`azurerm_linux_virtual_machine`):
+     * ALWAYS use `admin_username = "azureuser"` and `admin_ssh_key { username = "azureuser", public_key = var.admin_ssh_public_key }` (or `disable_password_authentication = false` with `admin_password = var.admin_password`).
+     * CRITICAL: NEVER write `key_name` on Azure VMs — `key_name` is an AWS EC2-only argument and will fail AzureRM validation.
    - For GCP VMs (`google_compute_instance`): Configure `metadata = { "ssh-keys" = ... }`.
    - For VPCs: `aws_vpc`
    - For Subnets: `aws_subnet`

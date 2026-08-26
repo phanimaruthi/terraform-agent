@@ -74,6 +74,10 @@ SPECIAL TROUBLESHOOTING RULES:
 12. FIXING "Error: Unsupported block type on main.tf ... in resource 'azurerm_monitor_diagnostic_setting': metric { Blocks of type 'metric' are not expected here" or "one of enabled_log,enabled_metric must be specified":
     - Networking resources in Azure (firewalls, gateways, vWAN hubs) require an explicit log configuration.
     - TO RESOLVE: Include `enabled_log { category_group = "allLogs" }` inside the `azurerm_monitor_diagnostic_setting` resource, and omit any `metric { ... }` or `enabled_metric` blocks.
+13. FIXING "Error: Unsupported argument ... in resource 'azurerm_linux_virtual_machine': key_name = var.ssh_key_name An argument named 'key_name' is not expected here":
+    - 'key_name' is an AWS EC2-only argument and does not exist in AzureRM.
+    - TO RESOLVE: Remove 'key_name' from `azurerm_linux_virtual_machine` and replace it with:
+      `admin_ssh_key { username = "azureuser", public_key = var.admin_ssh_public_key }` (and declare `variable "admin_ssh_public_key"` in `variables.tf`).
 
 - Output a JSON object with keys: "providers_tf", "variables_tf", "main_tf", "outputs_tf".
   Only include keys for files you actually changed — omit unchanged files.
