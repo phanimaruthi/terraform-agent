@@ -354,14 +354,17 @@ def run_agent_pipeline_sync(
             ],
         }, loop)
 
-        if not policy_result.passed:
-            raise RuntimeError(f"Security Policy Violation: Risk score {policy_result.risk_score} exceeds max allowed 0.")
+        # In apply (deploy) mode, block deployment if policy violations exist.
+        # In validate/plan modes, log findings and continue so the user can inspect all dashboard panels.
+        if exec_mode == "apply" and not policy_result.passed:
+            raise RuntimeError(f"Deployment Blocked by Policy Guard: Risk score {policy_result.risk_score} exceeds max allowed 0.")
 
         emit_event(task_id, "stage_change", {
             "stage": 3.5,
             "name": "Static Policy Guard",
             "status": "completed",
             "risk_score": policy_result.risk_score,
+            "passed": policy_result.passed,
         }, loop)
 
         # ─── Stage 3.6: Pre-Apply Infracost Financial Gate ─────────────────────

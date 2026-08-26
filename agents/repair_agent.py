@@ -71,9 +71,9 @@ SPECIAL TROUBLESHOOTING RULES:
 11. FIXING "Error: Cycle: azurerm_linux_virtual_machine..., azurerm_role_assignment...":
     - This occurs when a VM's role assignment creates a circular reference with the VM resource.
     - TO RESOLVE: Ensure `azurerm_role_assignment` sets `scope` to a parent scope (`azurerm_resource_group.rg.id`, `azurerm_storage_account.sa.id`, or `data.azurerm_subscription.current.id`), and ensure the VM resource DOES NOT have `depends_on = [azurerm_role_assignment...]` or reference the role assignment.
-12. FIXING "Error: Unsupported block type on main.tf ... in resource 'azurerm_monitor_diagnostic_setting': metric { Blocks of type 'metric' are not expected here":
-    - Networking resources in Azure (firewalls, gateways, vWAN hubs) do not support the `metric` block in diagnostic settings.
-    - TO RESOLVE: Remove the `metric { ... }` blocks completely from the `azurerm_monitor_diagnostic_setting` resource and keep ONLY `enabled_log { category_group = "allLogs" }`.
+12. FIXING "Error: Unsupported block type on main.tf ... in resource 'azurerm_monitor_diagnostic_setting': metric { Blocks of type 'metric' are not expected here" or "one of enabled_log,enabled_metric must be specified":
+    - Networking resources in Azure (firewalls, gateways, vWAN hubs) require an explicit log configuration.
+    - TO RESOLVE: Include `enabled_log { category_group = "allLogs" }` inside the `azurerm_monitor_diagnostic_setting` resource, and omit any `metric { ... }` or `enabled_metric` blocks.
 
 - Output a JSON object with keys: "providers_tf", "variables_tf", "main_tf", "outputs_tf".
   Only include keys for files you actually changed — omit unchanged files.
