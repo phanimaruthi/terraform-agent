@@ -179,6 +179,12 @@ STRICT COMPILATION RULES:
       * Pass connection endpoints (Service Bus namespace, Key Vault URI, Cosmos DB endpoint, Redis host) into Container App `env` blocks and Function App `app_settings`.
     - OBSERVABILITY & DIAGNOSTICS:
       * Link core services to Log Analytics via `azurerm_monitor_diagnostic_setting`.
+      * CRITICAL SYNTAX: For networking resources (`azurerm_firewall`, `azurerm_virtual_network_gateway`, `azurerm_vpn_gateway`, `azurerm_virtual_hub`), only use `enabled_log { category_group = "allLogs" }`. NEVER include `metric { ... }` blocks on these diagnostic settings as AzureRM rejects `metric` on networking resources with 'Blocks of type metric are not expected here'.
+    - AZURE ROLE ASSIGNMENTS & CYCLE PREVENTION:
+      * When assigning roles to VM / App Managed Identities (`azurerm_role_assignment`):
+        - Set `principal_id = azurerm_linux_virtual_machine.<name>.identity[0].principal_id` (or container/function app identity).
+        - Set `scope` to `azurerm_resource_group.<name>.id`, `azurerm_storage_account.<name>.id`, `azurerm_key_vault.<name>.id`, or `data.azurerm_subscription.current.id`.
+        - NEVER set role assignment scope to the VM itself if the VM references the role assignment, and NEVER add `depends_on = [azurerm_role_assignment...]` on the VM resource (which causes Terraform 'Error: Cycle: azurerm_linux_virtual_machine...').
     - AWS EVENT-DRIVEN & SERVERLESS ARCHITECTURE (EventBridge, Step Functions, Lambda, SQS, API Gateway):
       * When EventBridge is used (`aws_cloudwatch_event_bus` or `aws_cloudwatch_event_rule`):
         1. ALWAYS generate `aws_cloudwatch_event_target` linking rules to consumer targets (Lambda, Step Functions, SQS, ECS).
