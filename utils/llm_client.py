@@ -51,6 +51,8 @@ class UnifiedLLMClient:
                     api_key=self.azure_api_key,
                     api_version=self.azure_api_version,
                     azure_endpoint=self.azure_endpoint,
+                    timeout=300.0,
+                    max_retries=3,
                 )
             except (ImportError, ModuleNotFoundError):
                 log.info("openai package not found; using built-in native REST HTTP transport.")
@@ -63,7 +65,11 @@ class UnifiedLLMClient:
             self.model = self.model or settings.OPENAI_MODEL
             try:
                 from openai import OpenAI
-                self._openai_client = OpenAI(api_key=self.openai_api_key)
+                self._openai_client = OpenAI(
+                    api_key=self.openai_api_key,
+                    timeout=300.0,
+                    max_retries=3,
+                )
             except (ImportError, ModuleNotFoundError):
                 log.info("openai package not found; using built-in native REST HTTP transport.")
                 self._openai_client = None
@@ -325,31 +331,45 @@ class UnifiedLLMClient:
             {"role": "user", "content": user_content}
         ]
 
-        try:
-            resp = client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                response_format={"type": "json_object"},
-                temperature=temperature,
-                max_completion_tokens=16384,
-                timeout=60.0,
-            )
-        except Exception as exc:
-            err_msg = str(exc).lower()
-            if "max_completion_tokens" in err_msg or "unsupported parameter" in err_msg:
-                resp = client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    response_format={"type": "json_object"},
-                    temperature=temperature,
-                    max_tokens=16384,
-                    timeout=60.0,
-                )
-            else:
-                raise
+        import time
+        last_exc: Exception | None = None
+        for attempt in range(1, 4):
+            try:
+                try:
+                    resp = client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        response_format={"type": "json_object"},
+                        temperature=temperature,
+                        max_completion_tokens=16384,
+                        timeout=300.0,
+                    )
+                except Exception as exc:
+                    err_msg = str(exc).lower()
+                    if "max_completion_tokens" in err_msg or "unsupported parameter" in err_msg:
+                        resp = client.chat.completions.create(
+                            model=self.model,
+                            messages=messages,
+                            response_format={"type": "json_object"},
+                            temperature=temperature,
+                            max_tokens=16384,
+                            timeout=300.0,
+                        )
+                    else:
+                        raise
+                raw_text = resp.choices[0].message.content or "{}"
+                return self._parse_json(raw_text)
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 3:
+                    raise
+                sleep_time = attempt * 3
+                log.warning("LLM API attempt %d failed (%s). Retrying in %ds...", attempt, exc, sleep_time)
+                time.sleep(sleep_time)
 
-        raw_text = resp.choices[0].message.content or "{}"
-        return self._parse_json(raw_text)
+        if last_exc:
+            raise last_exc
+        return {}
 
     def _call_gemini(
         self,
