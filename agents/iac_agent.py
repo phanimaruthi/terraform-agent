@@ -142,8 +142,21 @@ STRICT COMPILATION RULES:
         2. `azurerm_cdn_frontdoor_origin_group` (with `load_balancing` and `health_probe` blocks)
         3. `azurerm_cdn_frontdoor_origin` for EACH regional target (e.g. `azurerm_container_app.<name>.latest_revision_fqdn` or app endpoint)
         4. `azurerm_cdn_frontdoor_route` linking endpoint to origin group
+    - AZURE VIRTUAL WAN (vWAN) MULTI-HUB ARCHITECTURE:
+      * When Azure Virtual WAN / Virtual Hub is present (`azurerm_virtual_wan`, `azurerm_virtual_hub`, or `topology_type = "azure_vwan"`):
+        1. Top-Level WAN: Generate `azurerm_virtual_wan` (`type = "Standard"`).
+        2. Virtual Hubs: Generate `azurerm_virtual_hub` for each hub (e.g. `vhubvnet1`, `vhubvnet2`) linked to `virtual_wan_id = azurerm_virtual_wan.<name>.id` and address prefix.
+        3. Virtual Hub Custom Route Tables: Generate `azurerm_virtual_hub_route_table` (e.g. `name = "RT_VNets"`, `virtual_hub_id = azurerm_virtual_hub.<hub>.id`, `labels = ["VNetRoutes"]`).
+        4. Virtual Hub Connections: Connect Spoke VNets and Shared Services VNets to Virtual Hubs via `azurerm_virtual_hub_connection` (linking `remote_virtual_network_id`). Configure the `routing` block:
+           - For Spoke VNets: `associated_route_table_id = azurerm_virtual_hub_route_table.rt_vnets.id`, `propagated_route_table { labels = ["default"] }`.
+           - For Shared Services VNets: `associated_route_table_id = "default"`, `propagated_route_table { labels = ["default", "VNetRoutes"] }`.
+        5. Branch Site-to-Site VPN: Generate `azurerm_vpn_gateway` (attached to virtual hub), `azurerm_vpn_site` (for each branch office with IP/CIDR), and `azurerm_vpn_site_connection`.
+        6. Point-to-Site (P2S) VPN: Generate `azurerm_point_to_site_vpn_gateway` with `vpn_server_configuration_id`.
+        7. ExpressRoute: Generate `azurerm_express_route_gateway`, `azurerm_express_route_circuit`, and `azurerm_express_route_connection`.
+        8. DDoS Protection: Generate `azurerm_network_ddos_protection_plan` and associate it to VNets.
+        9. CRITICAL RESTRICTION: NEVER generate `azurerm_virtual_network_peering` or standard `azurerm_virtual_network_gateway` inside a Virtual WAN architecture!
     - AZURE HUB-AND-SPOKE ENTERPRISE NETWORKING & ROUTING (UDR & NSG):
-      * Route Tables (UDR): When an Azure Firewall (`azurerm_firewall`) or NVA is present in the Hub, you MUST create `azurerm_route_table` resources containing a default route `route { name = "default-to-firewall", address_prefix = "0.0.0.0/0", next_hop_type = "VirtualAppliance", next_hop_in_ip_address = azurerm_firewall.<name>.ip_configuration[0].private_ip_address }`.
+      * Route Tables (UDR): When an Azure Firewall (`azurerm_firewall`) or NVA is present in a traditional Hub, create `azurerm_route_table` resources containing a default route `route { name = "default-to-firewall", address_prefix = "0.0.0.0/0", next_hop_type = "VirtualAppliance", next_hop_in_ip_address = azurerm_firewall.<name>.ip_configuration[0].private_ip_address }`.
         You MUST explicitly associate this route table to ALL Spoke subnets using `azurerm_subnet_route_table_association`.
       * Subnet NSG Associations: For EVERY Spoke and workload subnet created, you MUST generate an `azurerm_subnet_network_security_group_association` linking it to an `azurerm_network_security_group`. (NEVER associate NSGs to `AzureFirewallSubnet` or `GatewaySubnet`, as Azure restricts NSGs on these reserved subnets).
       * Peering Gateway Transit: When peering Hub VNets with Spoke VNets via `azurerm_virtual_network_peering`:

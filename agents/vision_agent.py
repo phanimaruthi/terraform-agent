@@ -97,16 +97,23 @@ You are an expert cloud infrastructure and enterprise network architect.
 Analyse the provided cloud architecture diagram and extract the complete architecture specification.
 
 Instructions:
-1. Identify ALL cloud components:
-   - Network: VPCs/VNets, Subnets across all tiers, Internet Gateways, NAT Gateways, Transit Gateways / Peering.
-   - Security: WAF (Web ACL), Network Firewalls, Security Groups / NSGs, Bastion hosts.
-   - Application Delivery: Application Load Balancers (ALBs), Listeners, Target Groups.
-   - Compute & Data: EC2 / VM instances across Multi-AZ, RDS / Databases, DB Subnet Groups.
-   - Shared Services: Route 53 Resolvers, Active Directory, SSM Endpoints, CloudWatch logging.
+1. Identify ALL cloud components & Architecture Archetypes:
+   - Azure Virtual WAN (vWAN) vs Classic Hub-and-Spoke:
+     * If the diagram depicts Virtual WAN, Virtual Hubs (`vhubvnet1`, `vhubvnet2`), Hub-to-Hub connectivity, VNet Connections (`vnetconn1`, `vnetconn2`), VPN Branches/Sites, P2S configurations, ExpressRoute circuits, and custom Virtual Hub Route Tables (`RT_VNets`, `associatedRouteTable`, `propagatedRouteTable`):
+       - Classify `topology_type = "azure_vwan"`
+       - Extract: `azurerm_virtual_wan`, `azurerm_virtual_hub`, `azurerm_virtual_hub_connection`, `azurerm_virtual_hub_route_table`, `azurerm_vpn_gateway`, `azurerm_vpn_site`, `azurerm_vpn_site_connection`, `azurerm_point_to_site_vpn_gateway`, `azurerm_express_route_gateway`, `azurerm_express_route_circuit`, `azurerm_network_ddos_protection_plan`.
+       - DO NOT extract `azurerm_virtual_network_peering` or `azurerm_virtual_network_gateway` for a Virtual WAN topology!
+   - Classic VNet/VPC Hub-and-Spoke:
+     * VPCs/VNets, Subnets across all tiers, Internet Gateways, NAT Gateways, Transit Gateways / Peering.
+   - Security: WAF (Web ACL), Network Firewalls, Security Groups / NSGs, Bastion hosts, DDoS Protection.
+   - Application Delivery: Application Load Balancers (ALBs), Listeners, Target Groups, Front Door.
+   - Compute & Data: EC2 / VM instances across Multi-AZ, RDS / Databases, DB Subnet Groups, Container Apps, Functions.
+   - Shared Services: Route 53 Resolvers, Active Directory, SSM Endpoints, CloudWatch / Log Analytics logging.
 2. Extract Traffic Flow and Routing Tables:
-   - Identify Ingress paths (Internet -> IGW -> WAF -> ALB -> App).
-   - Identify Egress paths (Private App -> NAT -> IGW -> Internet).
-   - Identify Inter-VPC & On-Premises paths (Spoke -> TGW -> Hub / VPN / Direct Connect).
+   - Identify Ingress paths (Internet -> IGW/FrontDoor -> WAF -> ALB/ContainerApp).
+   - Identify Egress paths (Private App -> NAT/Firewall -> IGW -> Internet).
+   - Identify Inter-VPC & On-Premises paths (Spoke -> TGW/vWAN Virtual Hub -> Hub / VPN / ExpressRoute / Direct Connect).
+   - Capture Virtual Hub Route Tables (`associatedRouteTable`, `propagatedRouteTable`, `labels`).
 3. Map every single icon and label to its exact Terraform resource type string.
 4. Output MUST be a valid JSON object with root keys "resources", "cloud_provider", "topology_type", "description".
 Example format:
