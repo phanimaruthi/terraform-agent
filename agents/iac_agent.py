@@ -14,9 +14,6 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
-from google import genai
-from google.genai import types as genai_types
-
 from config import settings
 from utils.irg_schema import IRGDocument
 
@@ -400,7 +397,14 @@ class IaCAgent:
         models_to_try = list(dict.fromkeys(_FALLBACK_MODELS))
 
         last_exc = None
-        gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY) if settings.GEMINI_API_KEY else None
+        gemini_client = None
+        if settings.GEMINI_API_KEY:
+            try:
+                from google import genai
+                from google.genai import types as genai_types
+                gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+            except Exception as e:
+                log.warning("Could not initialize google.genai client: %s", e)
         if gemini_client:
             for model_cand in models_to_try:
                 for attempt in range(2):
