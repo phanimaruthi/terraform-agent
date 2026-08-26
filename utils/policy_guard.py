@@ -86,13 +86,20 @@ class PolicyGuard:
         self.bundle_data = self._load_policy_bundle()
 
     def _load_policy_bundle(self) -> dict[str, Any]:
-        """Loads externalized policy bundle from YAML file."""
-        if yaml and self.bundle_path.exists():
-            try:
+        """Loads externalized policy bundle from YAML, JSON, or Rego file."""
+        if not self.bundle_path or not self.bundle_path.exists():
+            return {}
+        try:
+            if self.bundle_path.suffix.lower() in (".yaml", ".yml") and yaml:
                 content = self.bundle_path.read_text(encoding="utf-8")
                 return yaml.safe_load(content) or {}
-            except Exception as e:
-                log.warning("Could not load policy bundle from %s: %s", self.bundle_path, e)
+            elif self.bundle_path.suffix.lower() == ".json":
+                content = self.bundle_path.read_text(encoding="utf-8")
+                return json.loads(content) or {}
+            elif self.bundle_path.suffix.lower() == ".rego":
+                return {"format": "rego", "path": str(self.bundle_path)}
+        except Exception as e:
+            log.warning("Could not load policy bundle from %s: %s", self.bundle_path, e)
         return {}
 
     def evaluate(self, workspace_dir: Path) -> PolicyEvaluationResult:

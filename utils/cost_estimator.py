@@ -36,6 +36,16 @@ class CostEstimateReport:
     engine_used: str = "heuristic"
     warnings: list[str] = field(default_factory=list)
 
+    @property
+    def total_monthly_cost_usd(self) -> float:
+        """Alias for total_monthly_usd."""
+        return self.total_monthly_usd
+
+    @property
+    def resource_breakdown(self) -> dict[str, float]:
+        """Returns map of resource_name to monthly_cost_usd."""
+        return {item.resource_name: item.monthly_cost_usd for item in self.items}
+
     def render_table(self) -> str:
         lines = [
             "+--------------------------------------------------------------------------+",
