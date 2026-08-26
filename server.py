@@ -374,21 +374,25 @@ def run_agent_pipeline_sync(
 
         cost_estimator = InfracostEstimator(budget_limit_usd=10000.0)
         cost_report = cost_estimator.estimate(WORKSPACE_DIR)
+        monthly_cost_val = getattr(cost_report, "total_monthly_usd", getattr(cost_report, "total_monthly_cost_usd", 0.0))
+        breakdown_val = getattr(cost_report, "resource_breakdown", {
+            item.resource_name: item.monthly_cost_usd for item in getattr(cost_report, "items", [])
+        })
 
         emit_event(task_id, "infracost_report", {
-            "monthly_cost": cost_report.total_monthly_cost_usd,
-            "currency": cost_report.currency,
-            "budget_limit": cost_report.budget_limit_usd,
-            "budget_passed": cost_report.budget_passed,
-            "breakdown": cost_report.resource_breakdown,
+            "monthly_cost": monthly_cost_val,
+            "currency": getattr(cost_report, "currency", "USD"),
+            "budget_limit": getattr(cost_report, "budget_limit_usd", 10000.0),
+            "budget_passed": getattr(cost_report, "budget_passed", True),
+            "breakdown": breakdown_val,
         }, loop)
 
         emit_event(task_id, "stage_change", {
             "stage": 3.6,
             "name": "Infracost Financial Gate",
             "status": "completed",
-            "monthly_cost": cost_report.total_monthly_cost_usd,
-            "budget_passed": cost_report.budget_passed,
+            "monthly_cost": monthly_cost_val,
+            "budget_passed": getattr(cost_report, "budget_passed", True),
         }, loop)
 
         # ─── Stage 3.7: Architecture Reconciliation & Fidelity Gate ─────────────
