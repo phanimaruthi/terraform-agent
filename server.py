@@ -187,6 +187,12 @@ def run_agent_pipeline_sync(
             "desc": "Validating CIDRs, ports, and topologies with Pydantic InfraSpec..."
         }, loop)
 
+        infra_spec = extract_and_validate(
+            arch_spec,
+            cloud_provider=cloud_provider,
+            is_image_input=bool(input_path),
+        )
+
         # Tier categorization for interactive UI review
         raw_resources = arch_spec.get("resources", [])
         tiers_map: dict[str, list[dict]] = {}
