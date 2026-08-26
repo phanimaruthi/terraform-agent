@@ -1,0 +1,384 @@
+# src/rag/data/aws_security_practices.yaml
+# Cloud-specific security and best practices.
+# Sources: AWS CIS Foundations Benchmark, AWS Well-Architected Framework,
+#          AWS Security Hub controls, provider documentation.
+#
+# Each entry becomes a RAG chunk. The LLM sees the most relevant ones
+# during code generation based on what resources it's building.
+
+practices:
+  # ─── S3 ───
+  - id: aws-s3-encryption
+    resource_types: ["aws_s3_bucket", "aws_s3_bucket_server_side_encryption_configuration"]
+    category: security
+    severity: critical
+    title: "S3 Bucket Encryption"
+    content: |
+      All S3 buckets MUST have server-side encryption enabled.
+      Since AWS provider v4.0, encryption is configured via a separate resource:
+
+        resource "aws_s3_bucket_server_side_encryption_configuration" "example" {
+          bucket = aws_s3_bucket.example.id
+          rule {
+            apply_server_side_encryption_by_default {
+              sse_algorithm     = "aws:kms"
+              kms_master_key_id = aws_kms_key.example.arn
+            }
+            bucket_key_enabled = true
+          }
+        }
+
+      Do NOT use the deprecated `server_side_encryption_configuration` block
+      inside `aws_s3_bucket`. Use the separate resource instead.
+      Prefer KMS (aws:kms) over AES256 for key rotation and audit trail.
+
+  - id: aws-s3-public-access
+    resource_types: ["aws_s3_bucket", "aws_s3_bucket_public_access_block"]
+    category: security
+    severity: critical
+    title: "S3 Block Public Access"
+    content: |
+      All S3 buckets MUST block public access at the bucket level:
+
+        resource "aws_s3_bucket_public_access_block" "example" {
+          bucket = aws_s3_bucket.example.id
+          block_public_acls       = true
+          block_public_policy     = true
+          ignore_public_acls      = true
+          restrict_public_buckets = true
+        }
+
+      The `acl` argument on `aws_s3_bucket` is DEPRECATED since provider v4.0.
+      Do not use it. Use `aws_s3_bucket_ownership_controls` and
+      `aws_s3_bucket_public_access_block` instead.
+
+  - id: aws-s3-versioning
+    resource_types: ["aws_s3_bucket", "aws_s3_bucket_versioning"]
+    category: reliability
+    severity: high
+    title: "S3 Versioning"
+    content: |
+      Enable versioning on all S3 buckets that store important data:
+
+        resource "aws_s3_bucket_versioning" "example" {
+          bucket = aws_s3_bucket.example.id
+          versioning_configuration {
+            status = "Enabled"
+          }
+        }
+
+      Use the separate `aws_s3_bucket_versioning` resource, not the
+      deprecated `versioning` block inside `aws_s3_bucket`.
+
+  - id: aws-s3-logging
+    resource_types: ["aws_s3_bucket", "aws_s3_bucket_logging"]
+    category: compliance
+    severity: medium
+    title: "S3 Access Logging"
+    content: |
+      Enable access logging for S3 buckets containing sensitive data:
+
+        resource "aws_s3_bucket_logging" "example" {
+          bucket = aws_s3_bucket.example.id
+          target_bucket = aws_s3_bucket.log_bucket.id
+          target_prefix = "log/"
+        }
+
+  # ─── VPC / Networking ───
+  - id: aws-vpc-flow-logs
+    resource_types: ["aws_vpc", "aws_flow_log"]
+    category: security
+    severity: high
+    title: "VPC Flow Logs"
+    content: |
+      Enable VPC Flow Logs for all VPCs to capture network traffic metadata:
+
+        resource "aws_flow_log" "example" {
+          vpc_id               = aws_vpc.example.id
+          traffic_type         = "ALL"
+          iam_role_arn         = aws_iam_role.flow_log.arn
+          log_destination      = aws_cloudwatch_log_group.flow_log.arn
+          max_aggregation_interval = 60
+        }
+
+      Send flow logs to CloudWatch Logs or S3. Use an aggregation
+      interval of 60 seconds for security-sensitive environments.
+
+  - id: aws-vpc-endpoints
+    resource_types: ["aws_vpc_endpoint"]
+    category: security
+    severity: medium
+    title: "VPC Endpoints for AWS Services"
+    content: |
+      Use VPC endpoints (PrivateLink) for AWS services to keep traffic
+      on the AWS network instead of traversing the public internet:
+
+        resource "aws_vpc_endpoint" "s3" {
+          vpc_id       = aws_vpc.example.id
+          service_name = "com.amazonaws.${var.region}.s3"
+        }
+
+      Critical endpoints: S3, DynamoDB, KMS, STS, Secrets Manager, SSM.
+      Gateway endpoints (S3, DynamoDB) are free. Interface endpoints
+      (KMS, STS, etc.) have hourly + data charges.
+
+  - id: aws-subnet-placement
+    resource_types: ["aws_instance", "aws_db_instance", "aws_lb"]
+    category: architecture
+    severity: high
+    title: "Resource Subnet Placement"
+    content: |
+      Follow this subnet placement pattern:
+      - Databases (RDS, ElastiCache, Redshift): PRIVATE subnets only.
+        Never set `publicly_accessible = true`.
+      - Application servers (EC2, ECS, EKS): PRIVATE subnets.
+        Access via load balancer or bastion.
+      - Load balancers: PUBLIC subnets for internet-facing,
+        PRIVATE subnets for internal.
+      - NAT Gateways: PUBLIC subnets (one per AZ for HA).
+      - Bastion hosts: PUBLIC subnets (if needed; prefer SSM Session Manager).
+
+  # ─── Security Groups ───
+  - id: aws-sg-least-privilege
+    resource_types: ["aws_security_group", "aws_security_group_rule"]
+    category: security
+    severity: critical
+    title: "Security Group Least Privilege"
+    content: |
+      Security group rules MUST follow least privilege:
+      1. Never use 0.0.0.0/0 for SSH (port 22) or RDP (port 3389).
+         Use specific CIDRs or AWS SSM Session Manager instead.
+      2. Restrict database ports (3306, 5432, 1433, 27017) to
+         application subnet CIDRs only.
+      3. Use security group references (source_security_group_id)
+         instead of CIDR blocks when both resources are in the same VPC.
+      4. Always specify explicit egress rules instead of allowing
+         all outbound (0.0.0.0/0 -1) in production.
+      5. Add descriptions to every rule for auditability.
+
+      Example of a well-structured security group:
+
+        resource "aws_security_group" "app" {
+          name        = "app-sg"
+          description = "Security group for application tier"
+          vpc_id      = aws_vpc.main.id
+
+          ingress {
+            description     = "HTTPS from ALB"
+            from_port       = 443
+            to_port         = 443
+            protocol        = "tcp"
+            security_groups = [aws_security_group.alb.id]
+          }
+
+          egress {
+            description = "HTTPS to internet"
+            from_port   = 443
+            to_port     = 443
+            protocol    = "tcp"
+            cidr_blocks = ["0.0.0.0/0"]
+          }
+
+          tags = { Name = "app-sg" }
+        }
+
+  # ─── RDS ───
+  - id: aws-rds-security
+    resource_types: ["aws_db_instance", "aws_rds_cluster"]
+    category: security
+    severity: critical
+    title: "RDS Security Configuration"
+    content: |
+      All RDS instances MUST have:
+      1. `storage_encrypted = true` (use KMS, not default)
+      2. `publicly_accessible = false` (always)
+      3. `deletion_protection = true` for production
+      4. `backup_retention_period >= 7` (30 for production)
+      5. `multi_az = true` for production workloads
+      6. `auto_minor_version_upgrade = true`
+      7. `ca_cert_identifier` set to the latest CA (rds-ca-rsa4096-g1)
+      8. Enhanced monitoring enabled (`monitoring_interval = 60`)
+      9. Performance Insights enabled for production
+
+      Do NOT use default VPC security groups. Create dedicated SGs
+      that only allow access from application subnets.
+
+      Example:
+
+        resource "aws_db_instance" "main" {
+          identifier              = "prod-postgres"
+          engine                  = "postgres"
+          engine_version          = "16.3"
+          instance_class          = "db.r6g.large"
+          allocated_storage       = 100
+          storage_encrypted       = true
+          kms_key_id              = aws_kms_key.rds.arn
+          publicly_accessible     = false
+          multi_az                = true
+          deletion_protection     = true
+          backup_retention_period = 30
+          monitoring_interval     = 60
+          monitoring_role_arn     = aws_iam_role.rds_monitoring.arn
+          performance_insights_enabled = true
+          ca_cert_identifier      = "rds-ca-rsa4096-g1"
+          vpc_security_group_ids  = [aws_security_group.db.id]
+          db_subnet_group_name    = aws_db_subnet_group.private.name
+        }
+
+  # ─── IAM ───
+  - id: aws-iam-best-practices
+    resource_types: ["aws_iam_role", "aws_iam_policy", "aws_iam_user"]
+    category: security
+    severity: critical
+    title: "IAM Best Practices"
+    content: |
+      1. NEVER create IAM users with access keys for applications.
+         Use IAM roles with instance profiles, ECS task roles, or
+         IRSA (IAM Roles for Service Accounts) for EKS.
+      2. Follow least privilege: start with no permissions and add
+         only what's needed. Use AWS Access Analyzer to identify
+         unused permissions.
+      3. Use condition keys to restrict actions:
+         - `aws:SourceVpc` to limit to specific VPCs
+         - `aws:RequestedRegion` to limit to approved regions
+         - `s3:prefix` to limit S3 access to specific paths
+      4. Set `max_session_duration` on roles (default 1hr, max 12hr).
+      5. Always use `aws_iam_policy_document` data source for
+         policy JSON — never inline JSON strings (prevents syntax errors).
+      6. Enable MFA for all IAM users (if any exist).
+      7. Rotate access keys every 90 days (if unavoidable).
+
+  # ─── KMS ───
+  - id: aws-kms-rotation
+    resource_types: ["aws_kms_key"]
+    category: security
+    severity: high
+    title: "KMS Key Rotation"
+    content: |
+      Enable automatic key rotation for all customer-managed KMS keys:
+
+        resource "aws_kms_key" "example" {
+          description             = "Encryption key for ${var.service}"
+          deletion_window_in_days = 30
+          enable_key_rotation     = true
+          rotation_period_in_days = 90
+
+          policy = data.aws_iam_policy_document.kms.json
+        }
+
+      Use separate KMS keys per service/environment for blast radius
+      containment. Do not share a single key across production and dev.
+
+  # ─── CloudTrail ───
+  - id: aws-cloudtrail
+    resource_types: ["aws_cloudtrail"]
+    category: compliance
+    severity: critical
+    title: "CloudTrail Configuration"
+    content: |
+      Every AWS account MUST have CloudTrail enabled with:
+      1. `is_multi_region_trail = true`
+      2. `enable_log_file_validation = true`
+      3. Logs sent to a dedicated, encrypted S3 bucket
+      4. CloudWatch Logs integration for real-time alerting
+      5. `include_global_service_events = true`
+
+  # ─── EKS ───
+  - id: aws-eks-security
+    resource_types: ["aws_eks_cluster", "aws_eks_node_group"]
+    category: security
+    severity: high
+    title: "EKS Security Configuration"
+    content: |
+      EKS clusters MUST have:
+      1. `endpoint_private_access = true`
+      2. `endpoint_public_access = false` (or restricted CIDRs)
+      3. Control plane logging enabled for all log types
+      4. Secrets encryption enabled with KMS
+      5. Node groups in private subnets
+      6. IRSA (IAM Roles for Service Accounts) instead of node IAM roles
+      7. Network policies enabled (Calico or VPC CNI)
+      8. Pod security standards enforced
+
+  # ─── General ───
+  - id: aws-tagging
+    resource_types: ["*"]
+    category: governance
+    severity: high
+    title: "Resource Tagging Standards"
+    content: |
+      All resources MUST have these tags:
+      - Environment: dev | staging | production
+      - Owner: team-name
+      - Project: project-name
+      - ManagedBy: terraform
+      - CostCenter: cost-center-code
+
+      Use the `default_tags` block on the provider to apply
+      common tags automatically:
+
+        provider "aws" {
+          region = var.region
+          default_tags {
+            tags = {
+              Environment = var.environment
+              Owner       = var.owner
+              ManagedBy   = "terraform"
+            }
+          }
+        }
+
+  - id: aws-resource-naming
+    resource_types: ["*"]
+    category: governance
+    severity: medium
+    title: "Resource Naming Convention"
+    content: |
+      Follow this naming pattern: {project}-{environment}-{resource_type}-{name}
+      Examples:
+      - myapp-prod-vpc-main
+      - myapp-prod-sg-web
+      - myapp-prod-rds-postgres
+      - myapp-prod-s3-assets
+
+      Use lowercase, hyphens (not underscores) for AWS resource names.
+      Some resources have length limits (e.g., S3 buckets: 3-63 chars,
+      RDS identifiers: 1-63 chars).
+
+  - id: aws-region-restriction
+    resource_types: ["*"]
+    category: security
+    severity: high
+    title: "Region Restriction"
+    content: |
+      Restrict deployments to approved regions using:
+      1. SCPs (Service Control Policies) at the AWS Organizations level
+      2. Provider configuration: only configure the approved region(s)
+      3. IAM policy conditions: `aws:RequestedRegion`
+
+      Approved regions should be explicitly documented. Common choices:
+      - US: us-east-1, us-west-2
+      - EU: eu-west-1, eu-central-1
+      - APAC: ap-southeast-1, ap-northeast-1
+
+  - id: aws-provider-version
+    resource_types: ["*"]
+    category: reliability
+    severity: medium
+    title: "Provider Version Pinning"
+    content: |
+      Always pin provider versions to prevent unexpected breaking changes:
+
+        terraform {
+          required_providers {
+            aws = {
+              source  = "hashicorp/aws"
+              version = "~> 5.60"  # Allow patch updates, block minor
+            }
+          }
+          required_version = ">= 1.5.0"
+        }
+
+      Use `~>` (pessimistic constraint) to allow patch updates but
+      block minor version bumps that may introduce breaking changes.
+      Run `terraform init -upgrade` deliberately when ready to upgrade.

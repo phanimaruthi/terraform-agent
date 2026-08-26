@@ -1,0 +1,50 @@
+# src/rag/data/gcp_security_practices.yaml
+# GCP-specific security and best practices.
+
+practices:
+  - id: gcp-firewall-rules
+    resource_types: ["google_compute_firewall"]
+    category: security
+    severity: critical
+    title: "GCP Firewall Rules"
+    content: |
+      GCP firewall rules are GLOBAL (apply to the entire VPC, not per-subnet).
+      Key differences from AWS/Azure:
+      1. Rules are stateful (return traffic is automatic)
+      2. Use target tags or target service accounts (not CIDR-only)
+      3. Default deny for ingress, default allow for egress
+      4. Use hierarchical firewall policies for org-wide rules
+
+      Never allow 0.0.0.0/0 on SSH (22) or RDP (3389).
+      Use IAP (Identity-Aware Proxy) for SSH access instead.
+
+  - id: gcp-service-accounts
+    resource_types: ["google_service_account", "google_project_iam_member"]
+    category: security
+    severity: critical
+    title: "GCP Service Account Security"
+    content: |
+      1. Never use the default Compute Engine service account
+         (it has overly broad permissions).
+      2. Create dedicated service accounts per workload.
+      3. Use Workload Identity for GKE (not node service accounts).
+      4. Grant least-privilege roles (prefer predefined roles over
+         basic roles like Editor/Owner).
+      5. Never create service account keys for workloads running
+         on GCP (use attached service accounts instead).
+      6. Enable `disable_service_account_key_creation` org policy.
+
+  - id: gcp-vpc-design
+    resource_types: ["google_compute_network", "google_compute_subnetwork"]
+    category: architecture
+    severity: high
+    title: "GCP VPC Design"
+    content: |
+      1. Use Shared VPC for multi-project architectures
+      2. Enable VPC Flow Logs on all subnets
+      3. Use Private Google Access for subnets that need to reach
+         Google APIs without public IPs
+      4. Enable Private Service Connect for internal access to
+         Google-managed services
+      5. GCP subnets are REGIONAL (not per-AZ like AWS)
+      6. Use Cloud NAT for outbound internet from private subnets

@@ -1,0 +1,44 @@
+# AI Terraform Provisioning Agent
+# ─────────────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Secrets
+.env
+
+# Logs
+*.log
+agent.log
+
+# Registry & Provider Cache
+.registry_cache/
+.provider_cache/
+
+# Terraform artifacts (dynamic across any workspace output directory)
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/tfplan
+**/.terraform.lock.hcl
+
+# Test & temporary execution artifacts
+.pytest_cache/
+uploads/*
+!uploads/.gitkeep
+terraform_workspace/*
+!terraform_workspace/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp

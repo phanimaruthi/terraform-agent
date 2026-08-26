@@ -1,0 +1,419 @@
+{
+  "diagram_type": "azure_architecture",
+  "title": "Azure Architecture",
+  "regions": [
+    {
+      "name": "East US",
+      "vnets": [
+        "vnet-eastus-workload",
+        "vnet-eastus"
+      ],
+      "subnets": [
+        "subnet-eastus-app",
+        "subnet-eastus-data"
+      ],
+      "services": [
+        "svc-containerapps-eastus",
+        "svc-servicebus-eastus",
+        "svc-cosmos-eastus",
+        "svc-redis-eastus",
+        "svc-functions-eastus",
+        "svc-monitor-eastus",
+        "svc-appinsights-eastus",
+        "svc-loganalytics-eastus",
+        "svc-defender-eastus",
+        "svc-keyvault-eastus"
+      ]
+    },
+    {
+      "name": "West US 2",
+      "vnets": [
+        "vnet-westus2-workload",
+        "vnet-westus2"
+      ],
+      "subnets": [
+        "subnet-westus2-app",
+        "subnet-westus2-data"
+      ],
+      "services": [
+        "svc-containerapps-westus2",
+        "svc-servicebus-westus2",
+        "svc-cosmos-westus2",
+        "svc-redis-westus2",
+        "svc-functions-westus2",
+        "svc-monitor-westus2",
+        "svc-appinsights-westus2",
+        "svc-loganalytics-westus2",
+        "svc-defender-westus2",
+        "svc-keyvault-westus2"
+      ]
+    }
+  ],
+  "virtual_networks": [
+    {
+      "id": "vnet-eastus-workload",
+      "name": "vnet-eastus-workload",
+      "region": "East US"
+    },
+    {
+      "id": "vnet-westus2-workload",
+      "name": "vnet-westus2-workload",
+      "region": "West US 2"
+    },
+    {
+      "id": "vnet-eastus",
+      "name": "vnet-eastus",
+      "region": "East US"
+    },
+    {
+      "id": "vnet-westus2",
+      "name": "vnet-westus2",
+      "region": "West US 2"
+    }
+  ],
+  "subnets": [
+    {
+      "id": "subnet-eastus-app",
+      "name": "snet-app-eastus",
+      "vnet": "vnet-eastus",
+      "region": "East US"
+    },
+    {
+      "id": "subnet-eastus-data",
+      "name": "snet-data-eastus",
+      "vnet": "vnet-eastus",
+      "region": "East US"
+    },
+    {
+      "id": "subnet-westus2-app",
+      "name": "snet-app-westus2",
+      "vnet": "vnet-westus2",
+      "region": "West US 2"
+    },
+    {
+      "id": "subnet-westus2-data",
+      "name": "snet-data-westus2",
+      "vnet": "vnet-westus2",
+      "region": "West US 2"
+    }
+  ],
+  "services": [
+    {
+      "id": "svc-frontdoor-global",
+      "name": "Azure Front Door",
+      "type": "Azure Front Door",
+      "region": "Global",
+      "role": "global-entry"
+    },
+    {
+      "id": "svc-containerapps-eastus",
+      "name": "Azure Container Apps",
+      "type": "Azure Container Apps",
+      "region": "East US",
+      "role": "application",
+      "subnet": "subnet-eastus-app"
+    },
+    {
+      "id": "svc-servicebus-eastus",
+      "name": "Azure Service Bus",
+      "type": "Azure Service Bus",
+      "region": "East US",
+      "role": "event-bus"
+    },
+    {
+      "id": "svc-cosmos-eastus",
+      "name": "Azure Cosmos DB",
+      "type": "Azure Cosmos DB",
+      "region": "East US",
+      "role": "database",
+      "subnet": "subnet-eastus-data"
+    },
+    {
+      "id": "svc-redis-eastus",
+      "name": "Azure Cache for Redis",
+      "type": "Azure Cache for Redis",
+      "region": "East US",
+      "role": "cache",
+      "subnet": "subnet-eastus-data"
+    },
+    {
+      "id": "svc-functions-eastus",
+      "name": "Azure Functions",
+      "type": "Azure Functions",
+      "region": "East US",
+      "role": "event-consumer"
+    },
+    {
+      "id": "svc-monitor-eastus",
+      "name": "Azure Monitor",
+      "type": "Azure Monitor",
+      "region": "East US",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-appinsights-eastus",
+      "name": "Application Insights",
+      "type": "Application Insights",
+      "region": "East US",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-loganalytics-eastus",
+      "name": "Log Analytics",
+      "type": "Log Analytics",
+      "region": "East US",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-defender-eastus",
+      "name": "Microsoft Defender for Cloud",
+      "type": "Microsoft Defender for Cloud",
+      "region": "East US",
+      "role": "security"
+    },
+    {
+      "id": "svc-keyvault-eastus",
+      "name": "Key Vault",
+      "type": "Key Vault",
+      "region": "East US",
+      "role": "security"
+    },
+    {
+      "id": "svc-containerapps-westus2",
+      "name": "Azure Container Apps",
+      "type": "Azure Container Apps",
+      "region": "West US 2",
+      "role": "application",
+      "subnet": "subnet-westus2-app"
+    },
+    {
+      "id": "svc-servicebus-westus2",
+      "name": "Azure Service Bus",
+      "type": "Azure Service Bus",
+      "region": "West US 2",
+      "role": "event-bus"
+    },
+    {
+      "id": "svc-cosmos-westus2",
+      "name": "Azure Cosmos DB",
+      "type": "Azure Cosmos DB",
+      "region": "West US 2",
+      "role": "database",
+      "subnet": "subnet-westus2-data"
+    },
+    {
+      "id": "svc-redis-westus2",
+      "name": "Azure Cache for Redis",
+      "type": "Azure Cache for Redis",
+      "region": "West US 2",
+      "role": "cache",
+      "subnet": "subnet-westus2-data"
+    },
+    {
+      "id": "svc-functions-westus2",
+      "name": "Azure Functions",
+      "type": "Azure Functions",
+      "region": "West US 2",
+      "role": "event-consumer"
+    },
+    {
+      "id": "svc-monitor-westus2",
+      "name": "Azure Monitor",
+      "type": "Azure Monitor",
+      "region": "West US 2",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-appinsights-westus2",
+      "name": "Application Insights",
+      "type": "Application Insights",
+      "region": "West US 2",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-loganalytics-westus2",
+      "name": "Log Analytics",
+      "type": "Log Analytics",
+      "region": "West US 2",
+      "role": "monitoring"
+    },
+    {
+      "id": "svc-defender-westus2",
+      "name": "Microsoft Defender for Cloud",
+      "type": "Microsoft Defender for Cloud",
+      "region": "West US 2",
+      "role": "security"
+    },
+    {
+      "id": "svc-keyvault-westus2",
+      "name": "Key Vault",
+      "type": "Key Vault",
+      "region": "West US 2",
+      "role": "security"
+    }
+  ],
+  "connections": [
+    [
+      "svc-servicebus-eastus",
+      "svc-functions-eastus",
+      "consumes"
+    ],
+    [
+      "svc-servicebus-westus2",
+      "svc-functions-westus2",
+      "consumes"
+    ],
+    [
+      "svc-functions-eastus",
+      "svc-cosmos-eastus",
+      "writes_to"
+    ],
+    [
+      "svc-functions-westus2",
+      "svc-cosmos-westus2",
+      "writes_to"
+    ],
+    [
+      "svc-frontdoor-global",
+      "svc-containerapps-eastus",
+      "routes_to"
+    ],
+    [
+      "svc-frontdoor-global",
+      "svc-containerapps-westus2",
+      "routes_to"
+    ],
+    [
+      "svc-containerapps-eastus",
+      "svc-servicebus-eastus",
+      "publishes"
+    ],
+    [
+      "svc-containerapps-westus2",
+      "svc-servicebus-westus2",
+      "publishes"
+    ],
+    [
+      "svc-functions-eastus",
+      "svc-redis-eastus",
+      "reads_from"
+    ],
+    [
+      "svc-functions-westus2",
+      "svc-redis-westus2",
+      "reads_from"
+    ],
+    [
+      "svc-functions-eastus",
+      "svc-keyvault-eastus",
+      "uses_secrets"
+    ],
+    [
+      "svc-functions-westus2",
+      "svc-keyvault-westus2",
+      "uses_secrets"
+    ],
+    [
+      "svc-containerapps-eastus",
+      "svc-keyvault-eastus",
+      "uses_secrets"
+    ],
+    [
+      "svc-containerapps-westus2",
+      "svc-keyvault-westus2",
+      "uses_secrets"
+    ],
+    [
+      "svc-appinsights-eastus",
+      "svc-monitor-eastus",
+      "monitors"
+    ],
+    [
+      "svc-loganalytics-eastus",
+      "svc-monitor-eastus",
+      "stores_logs"
+    ],
+    [
+      "svc-appinsights-westus2",
+      "svc-monitor-westus2",
+      "monitors"
+    ],
+    [
+      "svc-loganalytics-westus2",
+      "svc-monitor-westus2",
+      "stores_logs"
+    ],
+    [
+      "svc-defender-eastus",
+      "svc-monitor-eastus",
+      "monitors"
+    ],
+    [
+      "svc-defender-westus2",
+      "svc-monitor-westus2",
+      "monitors"
+    ]
+  ],
+  "primary_flow": [
+    "svc-containerapps-eastus",
+    "svc-servicebus-eastus",
+    "svc-functions-eastus",
+    "svc-cosmos-eastus"
+  ],
+  "primary_flows": {
+    "East US": [
+      "svc-containerapps-eastus",
+      "svc-servicebus-eastus",
+      "svc-functions-eastus",
+      "svc-cosmos-eastus"
+    ],
+    "West US 2": [
+      "svc-containerapps-westus2",
+      "svc-servicebus-westus2",
+      "svc-functions-westus2",
+      "svc-cosmos-westus2"
+    ]
+  },
+  "global_services": [
+    "svc-frontdoor-global"
+  ],
+  "supporting_groups": {
+    "global-entry": [
+      "svc-frontdoor-global"
+    ],
+    "application": [
+      "svc-containerapps-eastus",
+      "svc-containerapps-westus2"
+    ],
+    "event-bus": [
+      "svc-servicebus-eastus",
+      "svc-servicebus-westus2"
+    ],
+    "database": [
+      "svc-cosmos-eastus",
+      "svc-cosmos-westus2"
+    ],
+    "cache": [
+      "svc-redis-eastus",
+      "svc-redis-westus2"
+    ],
+    "event-consumer": [
+      "svc-functions-eastus",
+      "svc-functions-westus2"
+    ],
+    "monitoring": [
+      "svc-monitor-eastus",
+      "svc-appinsights-eastus",
+      "svc-loganalytics-eastus",
+      "svc-monitor-westus2",
+      "svc-appinsights-westus2",
+      "svc-loganalytics-westus2"
+    ],
+    "security": [
+      "svc-defender-eastus",
+      "svc-keyvault-eastus",
+      "svc-defender-westus2",
+      "svc-keyvault-westus2"
+    ]
+  }
+}

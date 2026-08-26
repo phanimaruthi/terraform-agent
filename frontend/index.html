@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Terraform Provisioning Agent — Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <h1>AI Terraform Agent</h1>
+      <span>v2.0 Universal</span>
+    </div>
+    <div class="nav-actions">
+      <div class="badge-health" id="healthBadge">
+        <div class="status-dot"></div>
+        <span id="healthText">Terraform Engine Ready</span>
+      </div>
+      <button class="btn-secondary" id="openConfigBtn">⚙️ Settings</button>
+    </div>
+  </header>
+
+  <!-- Main Studio Layout -->
+  <main class="container">
+
+    <!-- Left Column: Input Studio & Pipeline Tracker -->
+    <aside class="sidebar">
+
+      <!-- Cloud Provider & Execution Mode Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">1. Target Cloud & Safety</div>
+        </div>
+
+        <div class="form-group">
+          <label for="cloudSelect">Cloud Provider</label>
+          <select id="cloudSelect" class="select-control">
+            <option value="aws" selected>Amazon Web Services (AWS)</option>
+            <option value="azure">Microsoft Azure (AzureRM)</option>
+            <option value="gcp">Google Cloud Platform (GCP)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Execution Mode</label>
+          <div class="mode-selector">
+            <button type="button" class="mode-btn active" data-mode="validate">Validate ($0)</button>
+            <button type="button" class="mode-btn" data-mode="plan">Dry Run (Plan)</button>
+            <button type="button" class="mode-btn" data-mode="apply">Deploy (Apply)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Modal Input Studio Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">2. Architecture Input</div>
+          <div class="tabs" style="margin: 0;">
+            <button type="button" class="tab-btn active" id="tabUploadBtn">Upload</button>
+            <button type="button" class="tab-btn" id="tabPromptBtn">Prompt</button>
+          </div>
+        </div>
+
+        <!-- File Upload Dropzone -->
+        <div id="uploadPane">
+          <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; display: block;">1. Architecture Diagram / Spec</label>
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-icon">🖼️</div>
+            <p><strong>Click to upload</strong> or drag & drop</p>
+            <small>PNG, JPG, Draw.io or PDF Architecture Diagram</small>
+            <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,.pdf,.json" style="display: none;">
+          </div>
+          <div class="file-preview" id="filePreview" style="display: none;">
+            <span id="fileName">diagram.jpg</span>
+            <button type="button" class="btn-secondary" id="clearFileBtn" style="padding: 2px 8px; font-size: 0.75rem;">✕</button>
+          </div>
+
+          <div style="margin-top: 0.85rem;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; display: block;">2. Supplementary Spreadsheet (Optional NSG / Account Details)</label>
+            <div class="dropzone" id="sheetDropzone" style="padding: 12px; min-height: auto;">
+              <div class="dropzone-icon" style="font-size: 1.2rem; margin-bottom: 2px;">📊</div>
+              <p style="font-size: 0.75rem; margin: 0;"><strong>Add Excel (.xlsx) / CSV</strong> for NSG rules, CIDRs, or Account IDs</p>
+              <input type="file" id="sheetInput" accept=".xlsx,.xls,.csv" style="display: none;">
+            </div>
+            <div class="file-preview" id="sheetPreview" style="display: none; margin-top: 4px;">
+              <span id="sheetName">security_rules.xlsx</span>
+              <button type="button" class="btn-secondary" id="clearSheetBtn" style="padding: 2px 8px; font-size: 0.75rem;">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Text Prompt Area -->
+        <div id="promptPane" style="display: none;">
+          <div class="form-group">
+            <textarea id="promptInput" class="form-control" rows="4" placeholder="e.g. Create an AWS 3-tier production architecture with VPC, ALB, 2 EC2 instances, Multi-AZ Postgres RDS, and strict security groups in us-east-1"></textarea>
+          </div>
+          <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+            <button type="button" class="btn-secondary" style="font-size: 0.7rem;" onclick="setSamplePrompt('3tier')">3-Tier Web App</button>
+            <button type="button" class="btn-secondary" style="font-size: 0.7rem;" onclick="setSamplePrompt('hubspoke')">Hub & Spoke</button>
+            <button type="button" class="btn-secondary" style="font-size: 0.7rem;" onclick="setSamplePrompt('microservices')">Microservices</button>
+          </div>
+        </div>
+
+        <div style="margin-top: 1.25rem;">
+          <button type="button" class="btn-primary" id="generateBtn">
+            <span>Generate & Validate Terraform</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-Time Pipeline Tracker Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">3. Live Pipeline Stages</div>
+        </div>
+
+        <div class="pipeline-stages">
+          <div class="stage-item" id="stage1">
+            <div class="stage-info">
+              <div class="stage-num">1</div>
+              <div class="stage-name">Universal Extraction</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage1_3">
+            <div class="stage-info">
+              <div class="stage-num">1.3</div>
+              <div class="stage-name">Spec Validation (InfraSpec)</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage1_5">
+            <div class="stage-info">
+              <div class="stage-num">1.5</div>
+              <div class="stage-name">Registry Grounding (RAG)</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage1_8">
+            <div class="stage-info">
+              <div class="stage-num">1.8</div>
+              <div class="stage-name">Pre-Gen Review Gate</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage2">
+            <div class="stage-info">
+              <div class="stage-num">2</div>
+              <div class="stage-name">Terraform HCL2 Generator</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage3">
+            <div class="stage-info">
+              <div class="stage-num">3</div>
+              <div class="stage-name">Autonomous Self-Healing</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage3_5">
+            <div class="stage-info">
+              <div class="stage-num">3.5</div>
+              <div class="stage-name">Static Policy Guard</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage3_6">
+            <div class="stage-info">
+              <div class="stage-num">3.6</div>
+              <div class="stage-name">Infracost Financial Gate</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage3_7">
+            <div class="stage-info">
+              <div class="stage-num">3.7</div>
+              <div class="stage-name">Fidelity Reconciler</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+
+          <div class="stage-item" id="stage3_8">
+            <div class="stage-info">
+              <div class="stage-num">3.8</div>
+              <div class="stage-name">CI/CD & Governance</div>
+            </div>
+            <div class="stage-status-badge">Idle</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Right Column: Results, Code Viewer & Console -->
+    <section class="main-content">
+
+      <!-- Stage 1.3: Structured InfraSpec Extraction Card -->
+      <div class="card" id="infraSpecCard" style="display: none; border-color: var(--primary);">
+        <div class="card-header">
+          <div class="card-title">🔍 Phase 1.3: Pydantic InfraSpec Validation</div>
+          <div class="badge-health" id="infraSpecConfidenceBadge" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">Confidence: 100%</div>
+        </div>
+        <div id="infraSpecBody" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; background: var(--bg-tertiary); padding: 12px; border-radius: 6px;">
+          <!-- Auto-populated with InfraSpec summary -->
+        </div>
+      </div>
+
+      <!-- Stage 1.8: Pre-Generation Review Card -->
+      <div class="card" id="preGenCard" style="display: none; border-color: #38bdf8;">
+        <div class="card-header">
+          <div class="card-title">📋 Phase 1.8: Pre-Generation Architecture Review</div>
+          <div class="badge-health" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">Review Gate PASSED ✓</div>
+        </div>
+        <div id="preGenBody" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; white-space: pre-wrap; font-family: 'JetBrains Mono', monospace; background: var(--bg-tertiary); padding: 12px; border-radius: 6px;">
+          <!-- Auto-populated with Gap Analysis card -->
+        </div>
+      </div>
+
+      <!-- Architecture Fidelity & Policy Guard Dashboard -->
+      <div class="card" id="fidelityCard" style="display: none;">
+        <div class="card-header">
+          <div class="card-title">Architecture Fidelity & Security Posture</div>
+          <div class="badge-health" id="fidelityStatusBadge">APPROVED ✓</div>
+        </div>
+
+        <div class="fidelity-banner">
+          <div>
+            <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px;">Semantic Fidelity Score</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">Topology, Subnet, DB & Ingress Verification</div>
+          </div>
+          <div class="score-circle" id="overallScoreVal">95%</div>
+        </div>
+
+        <div class="fidelity-details" id="fidelityMetricsGrid">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Resource Checklist -->
+        <div style="margin-top: 1rem;">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">Resource Coverage Checklist:</div>
+          <div id="resourceChecklist" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; font-size: 0.8rem;">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Self-Healing & Diagnostic Panel (Hidden if no errors) -->
+      <div class="card" id="diagnosticCard" style="display: none; border-color: var(--warning);">
+        <div class="card-header">
+          <div class="card-title" style="color: var(--warning);">🛠️ Autonomous Self-Healing Diagnostic</div>
+        </div>
+        <div id="diagnosticBody" style="font-size: 0.85rem; color: var(--text-secondary);">
+          <!-- Auto-populated with error & repair diff -->
+        </div>
+      </div>
+
+      <!-- Tabbed Code Viewer & Actions -->
+      <div class="card">
+        <div class="card-header">
+          <div class="tabs" id="codeTabs">
+            <button type="button" class="tab-btn active" data-file="main.tf">main.tf</button>
+            <button type="button" class="tab-btn" data-file="variables.tf">variables.tf</button>
+            <button type="button" class="tab-btn" data-file="providers.tf">providers.tf</button>
+            <button type="button" class="tab-btn" data-file="outputs.tf">outputs.tf</button>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn-secondary" id="copyCodeBtn">📋 Copy</button>
+            <a href="/api/download" class="btn-secondary" id="downloadZipBtn" style="text-decoration: none; display: inline-flex; align-items: center;">📦 Download ZIP</a>
+          </div>
+        </div>
+
+        <div class="code-container" id="codeViewer">
+# Generated Terraform HCL2 code will appear here after execution.
+# Ready to ingest diagrams, PDF specs, Excel spreadsheets, or text prompts.
+        </div>
+      </div>
+
+      <!-- Human-in-the-Loop (HITL) Interactive Refinement Console -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">4. Interactive Refinement & Suggestions</div>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+          Want to modify or add resources? Type your custom request below to refine the code with full registry grounding:
+        </p>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="refineInput" class="form-control" placeholder="e.g. Add an S3 bucket for CloudTrail logs with SSE-S3 encryption">
+          <button type="button" class="btn-secondary" id="refineBtn" style="white-space: nowrap;">✨ Refine Code</button>
+        </div>
+      </div>
+
+      <!-- Live Terminal Log Streamer -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Live Execution Logs</div>
+          <button type="button" class="btn-secondary" id="clearLogsBtn" style="padding: 2px 8px; font-size: 0.75rem;">Clear</button>
+        </div>
+        <div class="terminal-log" id="terminalLog">
+[Ready] AI Terraform Provisioning Agent initialized. Waiting for input...
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Settings & API Key Modal -->
+  <div id="configModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center;">
+    <div class="card" style="width: 480px; max-width: 90vw;">
+      <div class="card-header">
+        <div class="card-title">Agent Settings & API Keys</div>
+        <button type="button" class="btn-secondary" id="closeConfigBtn" style="padding: 2px 8px;">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="geminiApiKeyInput">Gemini API Key (Google AI Studio)</label>
+        <input type="password" id="geminiApiKeyInput" class="form-control" placeholder="AIzaSy...">
+        <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
+          Leaves environment default if left blank. Stored only in your local session.
+        </small>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 1rem;">
+        <button type="button" class="btn-secondary" id="cancelConfigBtn">Cancel</button>
+        <button type="button" class="btn-primary" id="saveConfigBtn" style="width: auto; padding: 8px 16px;">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
