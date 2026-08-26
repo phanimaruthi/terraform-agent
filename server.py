@@ -122,9 +122,12 @@ def run_agent_pipeline_sync(
     api_key_override: Optional[str],
     loop: asyncio.AbstractEventLoop,
     spreadsheet_path: Optional[Path] = None,
+    email: Optional[str] = None,
 ) -> None:
-    """Executes the complete 6-stage pipeline in a background thread."""
+    """Executes the complete 10-stage pipeline in a background thread."""
     task_status[task_id] = {"status": "running", "error": None}
+    if email:
+        logging.getLogger("server").info("Pipeline task %s configured with alert email: %s", task_id, email)
     api_key = api_key_override.strip() if api_key_override else (
         settings.AZURE_OPENAI_API_KEY or settings.OPENAI_API_KEY or settings.GEMINI_API_KEY
     )
@@ -339,6 +342,33 @@ def run_agent_pipeline_sync(
             "risk_score": policy_result.risk_score,
         }, loop)
 
+        # ─── Stage 3.6: Pre-Apply Infracost Financial Gate ─────────────────────
+        emit_event(task_id, "stage_change", {
+            "stage": 3.6,
+            "name": "Infracost Financial Gate",
+            "status": "running",
+            "desc": "Estimating monthly infrastructure costs and checking budget limits..."
+        }, loop)
+
+        cost_estimator = InfracostEstimator(budget_limit_usd=10000.0)
+        cost_report = cost_estimator.estimate(WORKSPACE_DIR)
+
+        emit_event(task_id, "infracost_report", {
+            "monthly_cost": cost_report.total_monthly_cost_usd,
+            "currency": cost_report.currency,
+            "budget_limit": cost_report.budget_limit_usd,
+            "budget_passed": cost_report.budget_passed,
+            "breakdown": cost_report.resource_breakdown,
+        }, loop)
+
+        emit_event(task_id, "stage_change", {
+            "stage": 3.6,
+            "name": "Infracost Financial Gate",
+            "status": "completed",
+            "monthly_cost": cost_report.total_monthly_cost_usd,
+            "budget_passed": cost_report.budget_passed,
+        }, loop)
+
         # ─── Stage 3.7: Architecture Reconciliation & Fidelity Gate ─────────────
         emit_event(task_id, "stage_change", {
             "stage": 3.7,
@@ -378,6 +408,28 @@ def run_agent_pipeline_sync(
             "name": "Architecture Fidelity Reconciler",
             "status": "completed",
             "score": fidelity_report.overall_score,
+        }, loop)
+
+        # ─── Stage 3.8: Production CI/CD Pipeline Synthesis ────────────────────
+        emit_event(task_id, "stage_change", {
+            "stage": 3.8,
+            "name": "CI/CD & Governance Pipeline",
+            "status": "running",
+            "desc": "Synthesizing GitHub Actions, GitLab CI, and Azure DevOps multi-stage pipelines..."
+        }, loop)
+
+        pipeline_paths = PipelineGenerator.generate_all(WORKSPACE_DIR)
+
+        emit_event(task_id, "cicd_synthesis", {
+            "pipelines": [p.name for p in pipeline_paths.values()],
+            "platforms": list(pipeline_paths.keys()),
+        }, loop)
+
+        emit_event(task_id, "stage_change", {
+            "stage": 3.8,
+            "name": "CI/CD & Governance Pipeline",
+            "status": "completed",
+            "pipelines_count": len(pipeline_paths),
         }, loop)
 
         # ─── Stage 3.9: Assemble Documentation Reports (R-14) ──────────────────
@@ -463,6 +515,7 @@ async def run_pipeline(
     prompt: Optional[str] = Form(None),
     cloud: str = Form("aws"),
     mode: str = Form("validate"),
+    email: Optional[str] = Form(None),
     api_key: Optional[str] = Form(None),
 ) -> dict[str, Any]:
     """Accepts architecture input and starts asynchronous background execution."""
@@ -489,7 +542,7 @@ async def run_pipeline(
     loop = asyncio.get_running_loop()
     threading.Thread(
         target=run_agent_pipeline_sync,
-        args=(task_id, input_path, prompt, cloud, mode, api_key, loop, spreadsheet_path),
+        args=(task_id, input_path, prompt, cloud, mode, api_key, loop, spreadsheet_path, email),
         daemon=True,
     ).start()
 

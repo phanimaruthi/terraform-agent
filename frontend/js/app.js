@@ -235,13 +235,16 @@ document.addEventListener('DOMContentLoaded', () => {
       formData.append('prompt', promptInput.value.trim());
     }
     formData.append('cloud', cloudSelect.value);
-    formData.append('mode', currentMode);
+    const emailVal = document.getElementById('emailInput')?.value?.trim();
+    if (emailVal) {
+      formData.append('email', emailVal);
+    }
     if (customApiKey) {
       formData.append('api_key', customApiKey);
     }
 
     try {
-      appendLog(`[Pipeline Started] Cloud: ${cloudSelect.value.toUpperCase()} · Mode: ${currentMode}`);
+      appendLog(`[Pipeline Started] Cloud: ${cloudSelect.value.toUpperCase()} · Mode: ${currentMode}${emailVal ? ` · Alert: ${emailVal}` : ''}`);
       const res = await fetch('/api/run', { method: 'POST', body: formData });
       const data = await res.json();
 

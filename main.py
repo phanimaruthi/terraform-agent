@@ -151,8 +151,28 @@ def main() -> int:
     args = parse_args()
 
     if not args.input_source and not args.prompt:
-        log.error("Please provide at least an input file (--input/--diagram) or a prompt (--prompt).")
-        return 1
+        print("\n+--------------------------------------------------------------------------+")
+        print("|          INTERACTIVE AGENT · MISSING PARAMETER INPUT PROMPT              |")
+        print("+--------------------------------------------------------------------------+")
+        print("  Please provide the required configuration parameters below:\n")
+
+        inp = input("  * Enter Architecture Diagram / Spec path (or press Enter for Prompt): ").strip().strip('"').strip("'")
+        if inp:
+            args.input_source = inp
+        else:
+            args.prompt = input("  * Enter Architecture Description Prompt: ").strip()
+
+        cloud_in = input(f"  * Enter Target Cloud Provider (azure / aws / gcp) [default: {args.cloud}]: ").strip().lower()
+        if cloud_in in ("azure", "aws", "gcp"):
+            args.cloud = cloud_in
+
+        email_in = input("  * Enter Notification / Audit Email [default: ops-team@company.com]: ").strip()
+        if email_in:
+            log.info("Configured deployment notification recipient: %s", email_in)
+
+        if not args.input_source and not args.prompt:
+            log.error("No input source or prompt provided. Aborting execution.")
+            return 1
 
     input_desc = Path(args.input_source).name if args.input_source else "Custom Prompt Specification"
 
