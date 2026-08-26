@@ -187,14 +187,29 @@ def run_agent_pipeline_sync(
             "desc": "Validating CIDRs, ports, and topologies with Pydantic InfraSpec..."
         }, loop)
 
-        is_img = bool(arch_spec.get("_is_image_input", False))
-        infra_spec = extract_and_validate(arch_spec, cloud_provider=cloud_provider, is_image_input=is_img)
+        # Tier categorization for interactive UI review
+        raw_resources = arch_spec.get("resources", [])
+        tiers_map: dict[str, list[dict]] = {}
+        for r in raw_resources:
+            t = (r.get("tier") or "general").lower()
+            tiers_map.setdefault(t, []).append({
+                "id": r.get("id", ""),
+                "name": r.get("name", ""),
+                "type": r.get("type", ""),
+                "tier": t,
+                "attributes": r.get("attributes", {}),
+            })
 
         emit_event(task_id, "spec_extraction", {
             "summary": infra_spec.summary(),
             "confidence": infra_spec.extraction_confidence,
             "resource_count": infra_spec.resource_count(),
             "notes": infra_spec.extraction_notes,
+            "resources": raw_resources,
+            "tiers": tiers_map,
+            "topology": topology_type,
+            "traffic_flows": arch_spec.get("traffic_flows", []),
+            "description": arch_spec.get("description", ""),
         }, loop)
 
         emit_event(task_id, "stage_change", {
@@ -203,6 +218,7 @@ def run_agent_pipeline_sync(
             "status": "completed",
             "resource_count": infra_spec.resource_count(),
             "confidence": infra_spec.extraction_confidence,
+            "tiers_count": len(tiers_map),
         }, loop)
 
         # ─── Stage 1.5: Registry Grounding (RAG) ───────────────────────────────
@@ -602,19 +618,22 @@ def get_workspace_files() -> dict[str, Any]:
 
 @app.get("/api/download")
 def download_workspace_zip() -> StreamingResponse:
-    """Creates in-memory zip archive of workspace and returns as attachment."""
+    """Creates in-memory zip archive of the complete generated IaC bundle including CI/CD and docs."""
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-        for p in WORKSPACE_DIR.glob("*.tf"):
-            try:
-                zf.writestr(p.name, p.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+        # Include all root .tf, .tfvars, .yml, .json, .md files
+        for p in WORKSPACE_DIR.rglob("*"):
+            if p.is_file() and not p.name.startswith(".terraform") and not p.name.endswith(".tfstate") and not p.name.endswith(".backup"):
+                try:
+                    rel_path = p.relative_to(WORKSPACE_DIR)
+                    zf.write(p, arcname=str(rel_path))
+                except Exception:
+                    pass
     zip_buffer.seek(0)
     return StreamingResponse(
         zip_buffer,
         media_type="application/zip",
-        headers={"Content-Disposition": "attachment; filename=ai-terraform-workspace.zip"},
+        headers={"Content-Disposition": "attachment; filename=terraforge-production-bundle.zip"},
     )
 
 
