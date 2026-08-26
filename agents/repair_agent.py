@@ -406,7 +406,7 @@ class RepairAgent:
 
     @staticmethod
     def _sanitize_hcl(content: str) -> str:
-        """Expands single-line block definitions that violate HCL2 syntax."""
+        """Expands single-line block definitions, strips invalid provider arguments, and fixes HCL syntax."""
         import re
         lines = content.splitlines()
         reformatted = []
@@ -424,4 +424,34 @@ class RepairAgent:
                 reformatted.append(footer.lstrip())
             else:
                 reformatted.append(line)
-        return "\n".join(reformatted)
+        content = "\n".join(reformatted)
+
+        # 2. Azure VM Sanitization: Strip AWS-only key_name argument from Azure VMs
+        def _sanitize_azure_vm(m: re.Match) -> str:
+            hdr, body = m.group(1), m.group(2)
+            clean = re.sub(r'^\s*key_name\s*=.*$\n?', '', body, flags=re.MULTILINE)
+            if "admin_ssh_key" not in clean and "disable_password_authentication" not in clean:
+                clean += '\n  admin_username = "azureuser"\n  admin_ssh_key {\n    username   = "azureuser"\n    public_key = var.admin_ssh_public_key\n  }\n'
+            return f"{hdr}{clean}}}"
+
+        content = re.sub(
+            r'(resource\s+"azurerm_linux_virtual_machine"\s+"[^"]+"\s*\{)([\s\S]*?)(\n\})',
+            _sanitize_azure_vm,
+            content,
+        )
+
+        # 3. Azure Diagnostic Setting Sanitization: Strip metric blocks from networking resources
+        def _sanitize_diag(m: re.Match) -> str:
+            hdr, body = m.group(1), m.group(2)
+            clean = re.sub(r'\bmetric\s*\{[\s\S]*?\}', '', body)
+            if "enabled_log" not in clean:
+                clean += '\n  enabled_log {\n    category_group = "allLogs"\n  }\n'
+            return f"{hdr}{clean}}}"
+
+        content = re.sub(
+            r'(resource\s+"azurerm_monitor_diagnostic_setting"\s+"[^"]+"\s*\{)([\s\S]*?)(\n\})',
+            _sanitize_diag,
+            content,
+        )
+
+        return content

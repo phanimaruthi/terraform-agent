@@ -451,7 +451,7 @@ class IaCAgent:
 
     @staticmethod
     def _sanitize_hcl(content: str) -> str:
-        """Expands single-line block definitions that violate HCL2 syntax."""
+        """Expands single-line blocks, strips invalid provider parameters, and ensures clean HCL2 syntax."""
         import re
         lines = content.splitlines()
         reformatted = []
@@ -469,7 +469,39 @@ class IaCAgent:
                 reformatted.append(footer.lstrip())
             else:
                 reformatted.append(line)
-        return "\n".join(reformatted)
+        content = "\n".join(reformatted)
+
+        # 2. Azure VM Sanitization: Strip AWS-only key_name argument from Azure VMs
+        def _sanitize_azure_vm(m: re.Match) -> str:
+            hdr, body = m.group(1), m.group(2)
+            # Remove key_name lines
+            clean = re.sub(r'^\s*key_name\s*=.*$\n?', '', body, flags=re.MULTILINE)
+            # Ensure admin_ssh_key or password auth is present if admin_username exists
+            if "admin_ssh_key" not in clean and "disable_password_authentication" not in clean:
+                clean += '\n  admin_username = "azureuser"\n  admin_ssh_key {\n    username   = "azureuser"\n    public_key = var.admin_ssh_public_key\n  }\n'
+            return f"{hdr}{clean}}}"
+
+        content = re.sub(
+            r'(resource\s+"azurerm_linux_virtual_machine"\s+"[^"]+"\s*\{)([\s\S]*?)(\n\})',
+            _sanitize_azure_vm,
+            content,
+        )
+
+        # 3. Azure Diagnostic Setting Sanitization: Strip metric blocks from networking resources
+        def _sanitize_diag(m: re.Match) -> str:
+            hdr, body = m.group(1), m.group(2)
+            clean = re.sub(r'\bmetric\s*\{[\s\S]*?\}', '', body)
+            if "enabled_log" not in clean:
+                clean += '\n  enabled_log {\n    category_group = "allLogs"\n  }\n'
+            return f"{hdr}{clean}}}"
+
+        content = re.sub(
+            r'(resource\s+"azurerm_monitor_diagnostic_setting"\s+"[^"]+"\s*\{)([\s\S]*?)(\n\})',
+            _sanitize_diag,
+            content,
+        )
+
+        return content
 
     def _write_files(self, tf_files: dict[str, str], architecture_json: dict[str, Any] | None = None) -> list[Path]:
         mapping = {
@@ -478,9 +510,29 @@ class IaCAgent:
             "main_tf":      "main.tf",
             "outputs_tf":   "outputs.tf",
         }
+        raw_main = self._sanitize_hcl(tf_files.get("main_tf", ""))
+        raw_vars = self._sanitize_hcl(tf_files.get("variables_tf", ""))
+
+        # Auto-declare admin_ssh_public_key in variables.tf if referenced in main.tf
+        if "var.admin_ssh_public_key" in raw_main and "admin_ssh_public_key" not in raw_vars:
+            raw_vars += textwrap.dedent("""
+
+            variable "admin_ssh_public_key" {
+              type        = string
+              description = "Public SSH key for Azure virtual machine authentication"
+              default     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG5q8z5X8yL6z5X8yL6z5X8yL6z5X8yL6z5X8yL6z5X8 terraforge@azure"
+            }
+            """)
+
         written: list[Path] = []
         for key, filename in mapping.items():
-            content = self._sanitize_hcl(tf_files.get(key, ""))
+            if key == "main_tf":
+                content = raw_main
+            elif key == "variables_tf":
+                content = raw_vars
+            else:
+                content = self._sanitize_hcl(tf_files.get(key, ""))
+
             dest = self.output_dir / filename
             dest.write_text(content, encoding="utf-8")
             log.debug("Wrote %s (%d bytes)", dest, len(content))
